@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="pt">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Snowflake Planner</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@600;700&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+    <div id="app" class="app-container">
+        <!-- Navegação Global Fixa -->
+        <nav class="global-nav" id="global-nav">
+            <div class="nav-container">
+                <button class="nav-item" data-link="page1">
+                    <span class="nav-dot"></span>
+                    Estrutura
+                </button>
+                <button class="nav-item" data-link="page2">
+                    <span class="nav-dot"></span>
+                    Contexto
+                </button>
+                <button class="nav-item" data-link="page3">
+                    <span class="nav-dot"></span>
+                    Histórias
+                </button>
+                <button class="nav-item" data-link="page4">
+                    <span class="nav-dot"></span>
+                    Sinopses
+                </button>
+                <button class="nav-item" data-link="page5">
+                    <span class="nav-dot"></span>
+                    Posts
+                </button>
+            </div>
+        </nav>
+
+        <header class="main-header">
+            <div class="header-toolbar">
+                <div class="setting-group">
+                    <label for="total-target-input">Total de semanas:</label>
+                    <input type="number" id="total-target-input" min="1" value="52">
+                </div>
+                <button id="btn-export-json" class="btn-ghost"
+                    style="font-size: 0.8rem; padding: 0.4rem 0.8rem;">Exportar JSON</button>
+                <button id="btn-export-md" class="btn-ghost" style="font-size: 0.8rem; padding: 0.4rem 0.8rem;">Exportar
+                    MD</button>
+                <button id="btn-import-trigger" class="btn-ghost"
+                    style="font-size: 0.8rem; padding: 0.4rem 0.8rem; border-color: var(--accent-primary); color: var(--accent-primary);">Importar</button>
+                <input type="file" id="import-file-input" style="display: none;" accept=".json,.md">
+                <button id="btn-clear-project" class="btn-clear">Limpar projeto</button>
+            </div>
+            <div class="header-content">
+                <input type="text" id="line-title" class="title-input" placeholder="Nome da Linha Narrativa..."
+                    spellcheck="false">
+                <div class="stats-panel" id="stats-panel">
+                    <div class="stat-item">
+                        <span class="stat-label">Usadas</span>
+                        <span class="stat-value" id="used-weeks">0</span>
+                    </div>
+                    <div class="stat-item separator">/</div>
+                    <div class="stat-item">
+                        <span class="stat-label">Total</span>
+                        <span class="stat-value" id="total-target-display">52</span>
+                    </div>
+                    <div class="stat-item remaining-stat">
+                        <span class="stat-label">Restantes</span>
+                        <span class="stat-value" id="remaining-weeks">52</span>
+                    </div>
+                </div>
+            </div>
+            <div id="status-badge" class="status-badge hidden"></div>
+        </header>
+
+        <main id="app-view" class="content">
+            <!-- As páginas são injetadas aqui dinamicamente -->
+        </main>
+    </div>
+
+    <!-- Core Scripts -->
+    <script src="core/store.js"></script>
+    <script src="core/calculations.js"></script>
+    <script src="core/promptBuilder.js"></script>
+    <script src="core/router.js"></script>
+
+    <!-- Page Scripts -->
+    <script src="pages/page1-structure.js"></script>
+    <script src="pages/page2-context.js"></script>
+    <script src="pages/page3-stories.js"></script>
+    <script src="pages/page4-sinopses.js"></script>
+    <script src="pages/page5-posts.js"></script>
+
+    <!-- Main App -->
+    <script src="app.js"></script>
+</body>
+
+</html>
