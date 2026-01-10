@@ -1,4 +1,4 @@
-const CACHE_NAME = "snowflake-v1";
+const CACHE_NAME = "snowflake-v2";
 const ASSETS = [
     "./",
     "./index.html",
