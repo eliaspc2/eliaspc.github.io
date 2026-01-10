@@ -1,3 +1,12 @@
+// Register Service Worker for PWA
+if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js")
+            .then(reg => console.log("[Service Worker] Registered", reg))
+            .catch(err => console.log("[Service Worker] Registration failed", err));
+    });
+}
+
 // App Initialization
 window.addEventListener('DOMContentLoaded', () => {
     // 1. Initialize data
