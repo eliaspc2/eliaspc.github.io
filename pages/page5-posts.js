@@ -154,10 +154,16 @@ window.Page5 = {
                     <div class="form-group" style="grid-column: span 2; animation: slideIn 0.3s ease;">
                         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
                             <label style="margin-bottom: 0;">Descrição do Post (Legenda/Conteúdo Final)</label>
-                            <button class="btn-copy-execution-prompt" data-index="${post.postIndex - 1}" style="background: rgba(16, 185, 129, 0.1); border: 1px solid var(--accent-success); color: var(--accent-success); padding: 0.3rem 0.6rem; border-radius: 6px; font-size: 0.75rem; cursor: pointer; transition: var(--transition); display: flex; align-items: center; gap: 0.4rem;">
-                                <svg viewBox="0 0 24 24" width="14" height="14"><path fill="currentColor" d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/></svg>
-                                Prompt de Execução (Meios)
-                            </button>
+                            <div style="display: flex; gap: 0.5rem;">
+                                <button class="btn-copy-description" data-index="${post.postIndex - 1}" style="background: rgba(99, 102, 241, 0.1); border: 1px solid var(--accent-primary); color: var(--accent-primary); padding: 0.3rem 0.6rem; border-radius: 6px; font-size: 0.75rem; cursor: pointer; transition: var(--transition); display: flex; align-items: center; gap: 0.4rem;">
+                                    <svg viewBox="0 0 24 24" width="14" height="14"><path fill="currentColor" d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>
+                                    Copiar Legenda
+                                </button>
+                                <button class="btn-copy-execution-prompt" data-index="${post.postIndex - 1}" style="background: rgba(16, 185, 129, 0.1); border: 1px solid var(--accent-success); color: var(--accent-success); padding: 0.3rem 0.6rem; border-radius: 6px; font-size: 0.75rem; cursor: pointer; transition: var(--transition); display: flex; align-items: center; gap: 0.4rem;">
+                                    <svg viewBox="0 0 24 24" width="14" height="14"><path fill="currentColor" d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/></svg>
+                                    Prompt de Execução
+                                </button>
+                            </div>
                         </div>
                         <textarea class="post-field" data-index="${post.postIndex - 1}" data-field="content" rows="8" placeholder="Cole aqui a legenda ou descrição final gerada pelo ChatGPT..." style="border-color: var(--accent-primary); background: rgba(99, 102, 241, 0.05);">${post.content || ""}</textarea>
                     </div>
@@ -224,6 +230,27 @@ window.Page5 = {
             btn.addEventListener('click', (e) => {
                 const index = parseInt(e.currentTarget.dataset.index);
                 this.generateAndCopyExecutionPrompt(index);
+            });
+        });
+
+        // Copy Description Content
+        this.container.querySelectorAll('.btn-copy-description').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                const index = parseInt(e.currentTarget.dataset.index);
+                const postsByStory = window.Store.getState().postsByStory || {};
+                const selectedId = window.Store.getState().postsState.selectedStoryId;
+                const posts = postsByStory[selectedId] || [];
+                const post = posts[index];
+
+                if (post && post.content) {
+                    navigator.clipboard.writeText(post.content).then(() => {
+                        const original = btn.innerHTML;
+                        btn.innerHTML = "<span>Copiado!</span>";
+                        setTimeout(() => btn.innerHTML = original, 2000);
+                    });
+                } else {
+                    alert("Ainda não existe conteúdo na descrição para copiar.");
+                }
             });
         });
     },
