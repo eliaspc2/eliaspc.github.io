@@ -75,9 +75,12 @@ window.Page3 = {
             `;
 
             card.innerHTML = `
-                <h3 style="color: var(--accent-primary); font-family: var(--font-heading); margin-bottom: 1.5rem; font-size: 1.1rem;">
-                    Narrativa ${index + 1} — ${story.name || "(sem nome)"} (${story.weeks} semanas)
-                </h3>
+                <div style="display: flex; gap: 1rem; align-items: center; margin-bottom: 1.5rem;">
+                   <span style="color: var(--accent-primary); font-family: var(--font-heading); font-weight: 700; font-size: 1.1rem; min-width: 100px;">Narrativa ${index + 1}:</span>
+                   <input type="text" class="story-title-input" data-id="${story.id}" value="${story.name}" placeholder="Nome da história..." 
+                          style="flex-grow: 1; background: rgba(255,255,255,0.05); border: 1px solid var(--glass-border); border-radius: 8px; padding: 0.5rem 1rem; color: var(--text-main); font-family: var(--font-heading); font-size: 1.1rem; outline: none;">
+                   <span style="color: var(--text-dim); font-size: 0.9rem; white-space: nowrap;">(${story.weeks} semanas)</span>
+                </div>
                 
                 <div class="context-form" style="margin-bottom: 0;">
                     <div class="form-group">
@@ -103,6 +106,19 @@ window.Page3 = {
     },
 
     bindEvents(active, globalState) {
+        // Edit Story Titles
+        this.container.querySelectorAll('.story-title-input').forEach(input => {
+            input.addEventListener('input', (e) => {
+                const id = e.target.dataset.id;
+                const stories = [...active.structure.stories];
+                const storyIndex = stories.findIndex(s => s.id === id);
+                if (storyIndex !== -1) {
+                    stories[storyIndex].name = e.target.value;
+                    window.Store.setState({ narrativeLine: { stories } });
+                }
+            });
+        });
+
         // Toggle Prompt Mode
         this.container.querySelector('#btn-toggle-mode').addEventListener('click', () => {
             const newState = active.promptMode === 'summary' ? 'full' : 'summary';
