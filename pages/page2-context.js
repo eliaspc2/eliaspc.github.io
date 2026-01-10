@@ -5,8 +5,10 @@ window.Page2 = {
     },
 
     render() {
-        const state = Store.getState();
-        const summary = this.getSummaryHtml(state);
+        const active = Store.getActiveNarrative();
+        if (!active) return;
+
+        const summary = this.getSummaryHtml(active);
 
         this.container.innerHTML = `
             <div id="page-2" class="planner-page">
@@ -27,27 +29,27 @@ window.Page2 = {
                 <section class="context-form">
                     <div class="form-group">
                         <label>Público-alvo</label>
-                        <textarea id="ctx-publicoAlvo" rows="2" placeholder="Quem vai ler ou ouvir esta narrativa?">${state.narrativeContext.publicoAlvo}</textarea>
+                        <textarea id="ctx-publicoAlvo" rows="2" placeholder="Quem vai ler ou ouvir esta narrativa?">${active.context.publicoAlvo}</textarea>
                     </div>
                     <div class="form-group">
                         <label>Persona</label>
-                        <textarea id="ctx-persona" rows="2" placeholder="Personificação do público ideal...">${state.narrativeContext.persona}</textarea>
+                        <textarea id="ctx-persona" rows="2" placeholder="Personificação do público ideal...">${active.context.persona}</textarea>
                     </div>
                     <div class="form-group">
                         <label>Produto ou projeto promovido</label>
-                        <textarea id="ctx-produto" rows="2" placeholder="O que está a ser vendido ou comunicado?">${state.narrativeContext.produto}</textarea>
+                        <textarea id="ctx-produto" rows="2" placeholder="O que está a ser vendido ou comunicado?">${active.context.produto}</textarea>
                     </div>
                     <div class="form-group">
                         <label>A minha personagem (voz/identidade)</label>
-                        <textarea id="ctx-personagem" rows="2" placeholder="Qual é a tua voz nesta narrativa?">${state.narrativeContext.personagem}</textarea>
+                        <textarea id="ctx-personagem" rows="2" placeholder="Qual é a tua voz nesta narrativa?">${active.context.personagem}</textarea>
                     </div>
                     <div class="form-group">
                         <label>O que o público deve aprender da minha personagem</label>
-                        <textarea id="ctx-aprendizagem" rows="2" placeholder="Qual é a ideia chave sobre ti?">${state.narrativeContext.aprendizagemPretendida}</textarea>
+                        <textarea id="ctx-aprendizagem" rows="2" placeholder="Qual é a ideia chave sobre ti?">${active.context.aprendizagemPretendida}</textarea>
                     </div>
                     <div class="form-group">
                         <label>Comentários adicionais</label>
-                        <textarea id="ctx-comentarios" rows="3" placeholder="Contexto extra para o ChatGPT...">${state.narrativeContext.comentarios}</textarea>
+                        <textarea id="ctx-comentarios" rows="3" placeholder="Contexto extra para o ChatGPT...">${active.context.comentarios}</textarea>
                     </div>
                 </section>
 
@@ -59,18 +61,17 @@ window.Page2 = {
                         <span class="btn-text">Copiar Prompt para ChatGPT</span>
                     </button>
                 </div>
-                </div>
             </div>
         `;
 
-        this.bindEvents();
+        this.bindEvents(active);
     },
 
-    getSummaryHtml(state) {
-        const title = state.narrativeLine.title || "(Linha sem nome)";
-        const totalWeeks = state.narrativeLine.config.totalTarget;
-        const numStories = state.narrativeLine.stories.length;
-        const storiesList = state.narrativeLine.stories.map((s, idx) => `- História ${idx + 1}: ${s.name || "(sem nome)"}, duração ${s.weeks} semanas`).join('<br>');
+    getSummaryHtml(active) {
+        const title = active.structure.title || "(Linha sem nome)";
+        const totalWeeks = active.structure.config.totalTarget;
+        const numStories = active.structure.stories.length;
+        const storiesList = active.structure.stories.map((s, idx) => `- História ${idx + 1}: ${s.name || "(sem nome)"}, duração ${s.weeks} semanas`).join('<br>');
 
         return `
             <div style="opacity: 0.8; font-size: 0.9em; margin-bottom: 15px;">
@@ -84,9 +85,7 @@ window.Page2 = {
         `;
     },
 
-    bindEvents() {
-        const state = Store.getState();
-
+    bindEvents(active) {
         const inputs = [
             { id: 'ctx-publicoAlvo', prop: 'publicoAlvo' },
             { id: 'ctx-persona', prop: 'persona' },
@@ -98,7 +97,7 @@ window.Page2 = {
 
         inputs.forEach(input => {
             this.container.querySelector(`#${input.id}`).addEventListener('input', (e) => {
-                Store.setState({ narrativeContext: { ...state.narrativeContext, [input.prop]: e.target.value } });
+                Store.setState({ narrativeContext: { ...active.context, [input.prop]: e.target.value } });
             });
         });
 
@@ -117,8 +116,8 @@ window.Page2 = {
             });
         });
 
-        this.container.querySelector('[data-link]').addEventListener('click', (e) => {
-            window.Router.goToPage(e.currentTarget.dataset.link);
-        });
+        this.container.querySelector('[data-link="page1"]').onclick = () => {
+            window.Router.goToPage('page1');
+        };
     }
 };

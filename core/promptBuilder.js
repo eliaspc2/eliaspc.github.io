@@ -2,13 +2,25 @@ window.PromptBuilder = {
     build(state, raw = false) {
         const getVal = (val) => val?.trim() || "informação em falta";
 
-        const title = state.narrativeLine.title || "Narrativa sem nome";
-        const totalWeeks = state.narrativeLine.config.totalTarget;
-        const storiesList = (state.narrativeLine.stories || []).map((s, idx) =>
+        // Handle both new multi-narrative state and old state for compatibility during migration
+        let active;
+        if (state.narratives && state.activeNarrativeId) {
+            active = state.narratives[state.activeNarrativeId];
+        } else {
+            // Fallback for old structure or direct objects
+            active = {
+                structure: state.narrativeLine || { title: "", config: { totalTarget: 52 }, stories: [] },
+                context: state.narrativeContext || {}
+            };
+        }
+
+        const title = active.structure.title || "Narrativa sem nome";
+        const totalWeeks = active.structure.config.totalTarget;
+        const storiesList = (active.structure.stories || []).map((s, idx) =>
             `- História ${idx + 1}: ${s.name || "(sem nome)"}, duração ${s.weeks} semanas`
         ).join('\n');
 
-        const ctx = state.narrativeContext;
+        const ctx = active.context;
 
         let promptText = `Contexto do projeto
 
@@ -20,7 +32,7 @@ ${title}
 
 Estrutura temporal da narrativa
 
-Esta linha narrativa está planeada para um total de ${totalWeeks} semanas e é composta por ${(state.narrativeLine.stories || []).length} histórias consecutivas.
+Esta linha narrativa está planeada para um total de ${totalWeeks} semanas e é composta por ${(active.structure.stories || []).length} histórias consecutivas.
 Cada história representa um arco narrativo com duração própria, dentro do qual vários conteúdos podem ser desenvolvidos de forma coerente.
 
 Distribuição das histórias:
@@ -64,7 +76,6 @@ Com base nesta estrutura narrativa e na informação estratégica disponível, p
 Não quero textos prontos para publicação.
 Quero ajuda estratégica e narrativa para desenvolver esta linha de forma consciente e consistente.`;
 
-        // Only append instruction if NOT raw AND missing info is found
         if (!raw && promptText.includes("informação em falta")) {
             promptText += "\n\nInstrução final:\nAgora quero que preenchas os campos que tem informação em falta. Podes começar a preencher agora.";
         }

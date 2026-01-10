@@ -20,7 +20,6 @@ window.addEventListener('DOMContentLoaded', () => {
 });
 
 function initGlobalUI() {
-    const state = Store.getState();
     const titleInput = document.getElementById('line-title');
     const totalTargetInput = document.getElementById('total-target-input');
     const clearBtn = document.getElementById('btn-clear-project');
@@ -29,10 +28,17 @@ function initGlobalUI() {
     const importTrigger = document.getElementById('btn-import-trigger');
     const importInput = document.getElementById('import-file-input');
 
-    // Sync initial UI
-    titleInput.value = state.narrativeLine.title;
-    totalTargetInput.value = state.narrativeLine.config.totalTarget;
-    updateGlobalStats();
+    const syncHeader = () => {
+        const active = Store.getActiveNarrative();
+        if (active) {
+            titleInput.value = active.structure.title;
+            totalTargetInput.value = active.structure.config.totalTarget;
+        }
+        updateGlobalStats();
+    };
+
+    // Initial Sync
+    syncHeader();
 
     // Listeners
     titleInput.addEventListener('input', (e) => {
@@ -48,20 +54,22 @@ function initGlobalUI() {
 
     exportBtn.addEventListener('click', () => {
         const s = Store.getState();
+        const active = Store.getActiveNarrative();
         const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(s, null, 2));
         const a = document.createElement('a');
         a.setAttribute("href", dataStr);
-        a.setAttribute("download", `snowflake_${s.narrativeLine.title || 'untitled'}.json`);
+        a.setAttribute("download", `snowflake_suite_${new Date().toISOString().split('T')[0]}.json`);
         a.click();
     });
 
     exportMdBtn.addEventListener('click', () => {
-        const s = Store.getState();
-        const md = generateMarkdown(s);
+        const active = Store.getActiveNarrative();
+        if (!active) return;
+        const md = generateMarkdown(active);
         const dataStr = "data:text/markdown;charset=utf-8," + encodeURIComponent(md);
         const a = document.createElement('a');
         a.setAttribute("href", dataStr);
-        a.setAttribute("download", `snowflake_${s.narrativeLine.title || 'untitled'}.md`);
+        a.setAttribute("download", `snowflake_${active.structure.title || 'untitled'}.md`);
         a.click();
     });
 
@@ -73,51 +81,52 @@ function initGlobalUI() {
         const reader = new FileReader();
         reader.onload = (ev) => {
             try {
+                const parsed = JSON.parse(ev.target.result);
                 if (file.name.endsWith('.json')) {
-                    Store.replaceState(JSON.parse(ev.target.result));
-                    alert("Importado!");
-                } else if (file.name.endsWith('.md')) {
-                    Store.replaceState(parseMarkdownToState(ev.target.result));
+                    // Check if it's a multi-narrative file or old single-narrative
+                    if (parsed.narratives) {
+                        Store.replaceState(parsed);
+                    } else {
+                        // Import as the active one (migration will happen in init if we replace and reload)
+                        Store.replaceState(parsed);
+                    }
                     alert("Importado!");
                 }
                 location.reload();
-            } catch (err) { alert("Erro ao importar."); }
+            } catch (err) { alert("Erro ao importar. Apenas suporte para JSON."); }
         };
         reader.readAsText(file);
     });
 
     clearBtn.addEventListener('click', () => {
-        if (confirm("Limpar projeto?")) {
-            Store.resetState();
-            location.reload();
-        }
+        Store.resetState();
     });
 
     window.addEventListener('state-changed', () => {
-        updateGlobalStats();
+        syncHeader();
         Router.updateNavUI(Store.getState().currentPage);
     });
 }
 
 function updateGlobalStats() {
-    const state = Store.getState();
-    const { used, remaining } = Calculations.calculateTotals(state);
-    const total = state.narrativeLine.config.totalTarget;
+    const globalState = Store.getState();
+    const active = Store.getActiveNarrative();
+    if (!active) return;
+
+    const { used, remaining } = Calculations.calculateTotals(globalState);
+    const total = active.structure.config.totalTarget;
 
     document.getElementById('used-weeks').textContent = used;
     document.getElementById('total-target-display').textContent = total;
     document.getElementById('remaining-weeks').textContent = remaining;
-
-    const badge = document.getElementById('status-badge');
-    badge.classList.toggle('hidden', remaining !== 0 && remaining >= 0);
 }
 
-function generateMarkdown(state) {
-    const title = state.narrativeLine.title || "Sem título";
-    const ctx = state.narrativeContext;
-    const stories = state.narrativeLine.stories || [];
-    const details = state.narrativesDetail || {};
-    const postsByStory = state.postsByStory || {};
+function generateMarkdown(active) {
+    const title = active.structure.title || "Sem título";
+    const ctx = active.context;
+    const stories = active.structure.stories || [];
+    const details = active.narrativesDetail || {};
+    const postsByStory = active.postsByStory || {};
 
     let md = `# Snowflake Planner: ${title}\n\n`;
     md += `## Contexto Estratégico\n`;
@@ -130,7 +139,7 @@ function generateMarkdown(state) {
     md += `- **Comentários:** ${ctx.comentarios || ""}\n\n`;
 
     md += `## Estrutura Narrativa\n`;
-    md += `- **Total de Semanas:** ${state.narrativeLine.config.totalTarget}\n`;
+    md += `- **Total de Semanas:** ${active.structure.config.totalTarget}\n`;
     md += `- **Número de Histórias:** ${stories.length}\n\n`;
 
     md += `## Detalhe por História\n\n`;
@@ -155,66 +164,4 @@ function generateMarkdown(state) {
         }
     });
     return md;
-}
-
-function parseMarkdownToState(md) {
-    // Basic parser for the format above
-    const state = JSON.parse(JSON.stringify(window.Store.getState())); // clone default
-
-    const extract = (regex, text) => {
-        const m = text.match(regex);
-        return m ? m[1].trim() : "";
-    };
-
-    state.narrativeLine.title = extract(/# Snowflake Planner:\s*(.*)/, md);
-
-    // Context
-    state.narrativeContext.publicoAlvo = extract(/Público-alvo:\*\* (.*)/, md);
-    state.narrativeContext.persona = extract(/Persona:\*\* (.*)/, md);
-    state.narrativeContext.produto = extract(/Produto\/Projeto:\*\* (.*)/, md);
-    state.narrativeContext.personagem = extract(/Personagem\/Voz:\*\* (.*)/, md);
-    state.narrativeContext.aprendizagemPretendida = extract(/Aprendizagem Pretendida:\*\* (.*)/, md);
-    state.narrativeContext.sinopse = extract(/Sinopse Global:\*\* (.*)/, md);
-    state.narrativeContext.comentarios = extract(/Comentários:\*\* (.*)/, md);
-
-    state.narrativeLine.config.totalTarget = parseInt(extract(/Total de Semanas:\*\* (\d+)/, md)) || 52;
-
-    // Stories
-    const storyBlocks = md.split(/### \d+\./).slice(1);
-    state.narrativeLine.stories = [];
-    state.narrativesDetail = {};
-    state.postsByStory = {};
-
-    storyBlocks.forEach((block, idx) => {
-        const nameMatch = block.match(/(.*) \[ID:(.*)\] \((\d+) semanas\)/);
-        if (nameMatch) {
-            const id = nameMatch[2].trim();
-            const weeks = parseInt(nameMatch[3]);
-            state.narrativeLine.stories.push({ id, name: nameMatch[1].trim(), weeks });
-
-            state.narrativesDetail[id] = {
-                sinopse: extract(/Sinopse:\*\* (.*)/, block),
-                demonstracao: extract(/Demonstração:\*\* (.*)/, block),
-                transformacao: extract(/Transformação:\*\* (.*)/, block),
-                contribuicaoGlobal: extract(/Contribuição:\*\* (.*)/, block),
-                comentarios: extract(/Comentários:\*\* (.*)/, block)
-            };
-
-            // Posts
-            const postsSection = block.split(/#### Posts/)[1];
-            if (postsSection) {
-                const posts = [];
-                const postLines = postsSection.split(/- \*\*Post \d+:\*\*/).slice(1);
-                postLines.forEach((pLine, pIdx) => {
-                    const title = pLine.split('\n')[0].trim();
-                    const syn = extract(/\*Sinopse:\* (.*)/, pLine);
-                    const cont = extract(/\*Conteúdo:\* (.*)/, pLine);
-                    posts.push({ postIndex: pIdx + 1, title, synopsis: syn, content: cont });
-                });
-                state.postsByStory[id] = posts;
-            }
-        }
-    });
-
-    return state;
 }

@@ -6,9 +6,11 @@ window.Page5 = {
     },
 
     syncAllPosts() {
-        const state = window.Store.getState();
-        const stories = state.narrativeLine.stories || [];
-        const postsByStory = { ...state.postsByStory };
+        const active = window.Store.getActiveNarrative();
+        if (!active) return;
+
+        const stories = active.structure.stories || [];
+        const postsByStory = { ...active.postsByStory };
         let changed = false;
 
         stories.forEach(story => {
@@ -34,28 +36,31 @@ window.Page5 = {
     },
 
     render() {
-        const state = window.Store.getState();
-        const stories = state.narrativeLine.stories || [];
+        const globalState = window.Store.getState();
+        const active = window.Store.getActiveNarrative();
+        if (!active) return;
+
+        const stories = active.structure.stories || [];
 
         if (stories.length === 0) {
             this.container.innerHTML = `<div style="text-align:center; padding: 4rem; color: var(--text-dim);">Defina primeiro as histórias na estrutura (Página 1).</div>`;
             return;
         }
 
-        let selectedId = state.postsState.selectedStoryId;
+        let selectedId = active.postsState.selectedStoryId;
         if (!selectedId || !stories.find(s => s.id === selectedId)) {
             selectedId = stories[0].id;
-            window.Store.setState({ postsState: { ...state.postsState, selectedStoryId: selectedId } });
+            window.Store.setState({ postsState: { ...active.postsState, selectedStoryId: selectedId } });
         }
 
         const activeStory = stories.find(s => s.id === selectedId);
-        const posts = state.postsByStory[selectedId] || [];
+        const posts = active.postsByStory[selectedId] || [];
 
         this.container.innerHTML = `
             <div id="page-5" class="planner-page">
-                ${this.renderNavigation(stories, selectedId)}
-                ${this.renderBlock1(state, activeStory)}
-                ${this.renderBlock2(posts)}
+                ${this.renderNavigation(active, stories, selectedId)}
+                ${this.renderBlock1(active, activeStory)}
+                ${this.renderBlock2(active, posts, selectedId)}
                 
                 <div class="prompt-actions" style="margin-top: 4rem;">
                     <button id="btn-copy-posts-prompt" class="btn-prompt">
@@ -68,11 +73,11 @@ window.Page5 = {
             </div>
         `;
 
-        this.bindEvents();
+        this.bindEvents(active, selectedId);
     },
 
-    renderNavigation(stories, selectedId) {
-        const postsByStory = window.Store.getState().postsByStory || {};
+    renderNavigation(active, stories, selectedId) {
+        const postsByStory = active.postsByStory || {};
 
         const options = stories.map((s, idx) => {
             const posts = postsByStory[s.id] || [];
@@ -107,10 +112,10 @@ window.Page5 = {
         `;
     },
 
-    renderBlock1(state, story) {
-        const lineaTitle = state.narrativeLine.title || "(sem nome)";
-        const publico = state.narrativeContext.publicoAlvo || "informação em falta";
-        const details = state.narrativesDetail[story.id] || {};
+    renderBlock1(active, story) {
+        const lineaTitle = active.structure.title || "(sem nome)";
+        const publico = active.context.publicoAlvo || "informação em falta";
+        const details = active.narrativesDetail[story.id] || {};
         const objetivo = (details.demonstracao || details.contribuicaoGlobal)
             ? `${details.demonstracao || ""} ${details.contribuicaoGlobal || ""}`.trim()
             : "informação em falta";
@@ -126,7 +131,7 @@ window.Page5 = {
         `;
     },
 
-    renderBlock2(posts) {
+    renderBlock2(active, posts, selectedId) {
         const isStoryComplete = posts.length > 0 && posts.every(p => p.title?.trim() && p.synopsis?.trim());
 
         const postBlocks = posts.map(post => `
@@ -175,14 +180,11 @@ window.Page5 = {
         return `<div class="posts-list">${postBlocks}</div>`;
     },
 
-    bindEvents() {
-        const state = window.Store.getState();
-        const selectedId = state.postsState.selectedStoryId;
-
+    bindEvents(active, selectedId) {
         const storySelect = this.container.querySelector('#story-select-p5');
         if (storySelect) {
             storySelect.addEventListener('change', (e) => {
-                window.Store.setState({ postsState: { ...state.postsState, selectedStoryId: e.target.value } });
+                window.Store.setState({ postsState: { ...active.postsState, selectedStoryId: e.target.value } });
                 this.render();
             });
         }
@@ -193,7 +195,7 @@ window.Page5 = {
                 const fieldName = e.target.dataset.field;
                 const value = e.target.value;
 
-                const postsByStory = { ...window.Store.getState().postsByStory };
+                const postsByStory = { ...active.postsByStory };
                 const currentPosts = [...(postsByStory[selectedId] || [])];
 
                 if (currentPosts[index]) {
@@ -225,7 +227,6 @@ window.Page5 = {
             });
         });
 
-        // Copy Execution Prompt
         this.container.querySelectorAll('.btn-copy-execution-prompt').forEach(btn => {
             btn.addEventListener('click', (e) => {
                 const index = parseInt(e.currentTarget.dataset.index);
@@ -233,13 +234,10 @@ window.Page5 = {
             });
         });
 
-        // Copy Description Content
         this.container.querySelectorAll('.btn-copy-description').forEach(btn => {
             btn.addEventListener('click', (e) => {
                 const index = parseInt(e.currentTarget.dataset.index);
-                const postsByStory = window.Store.getState().postsByStory || {};
-                const selectedId = window.Store.getState().postsState.selectedStoryId;
-                const posts = postsByStory[selectedId] || [];
+                const posts = active.postsByStory[selectedId] || [];
                 const post = posts[index];
 
                 if (post && post.content) {
@@ -257,22 +255,23 @@ window.Page5 = {
 
     generateAndCopyExecutionPrompt(postIndex) {
         const state = window.Store.getState();
-        const selectedId = state.postsState.selectedStoryId;
-        const story = state.narrativeLine.stories.find(s => s.id === selectedId);
-        const stories = state.narrativeLine.stories || [];
+        const active = window.Store.getActiveNarrative();
+        const selectedId = active.postsState.selectedStoryId;
+        const story = active.structure.stories.find(s => s.id === selectedId);
+        const stories = active.structure.stories || [];
         const storyIdx = stories.findIndex(s => s.id === selectedId);
-        const posts = state.postsByStory[selectedId] || [];
+        const posts = active.postsByStory[selectedId] || [];
         const post = posts[postIndex];
 
         if (!story || !post) return;
 
-        const details = state.narrativesDetail[selectedId] || {};
+        const details = active.narrativesDetail[selectedId] || {};
         const getVal = (v) => v?.trim() || "informação em falta";
 
-        let prompt = `Contexto global — linha narrativa (${state.narrativeLine.config.totalTarget} semanas)\n`;
-        prompt += `Estamos a criar uma linha narrativa anual de ${state.narrativeLine.config.totalTarget} semanas, organizada em ${stories.length} histórias, dedicada ao tema: ${state.narrativeLine.title || "(sem nome)"}.\n`;
-        prompt += `Ao longo desta linha narrativa completa, queremos demonstrar ao leitor que: ${getVal(state.narrativeContext.sinopse)}\n`;
-        prompt += `No final do ano, o leitor deve: ${getVal(state.narrativeContext.aprendizagemPretendida)}\n\n`;
+        let prompt = `Contexto global — linha narrativa (${active.structure.config.totalTarget} semanas)\n`;
+        prompt += `Estamos a criar uma linha narrativa anual de ${active.structure.config.totalTarget} semanas, organizada em ${stories.length} histórias, dedicada ao tema: ${active.structure.title || "(sem nome)"}.\n`;
+        prompt += `Ao longo desta linha narrativa completa, queremos demonstrar ao leitor que: ${getVal(active.context.sinopse)}\n`;
+        prompt += `No final do ano, o leitor deve: ${getVal(active.context.aprendizagemPretendida)}\n\n`;
 
         prompt += `Contexto intermédio — história (${story.weeks} semanas)\n`;
         prompt += `Estamos na História ${storyIdx + 1} de ${stories.length}, dedicada ao tema: ${story.name || "(sem nome)"}.\n`;
@@ -320,23 +319,22 @@ Não escrevas saudações, começa a analisar agora.`;
 
     generateAndCopyPrompt() {
         const state = window.Store.getState();
-        const selectedId = state.postsState.selectedStoryId;
-        const story = state.narrativeLine.stories.find(s => s.id === selectedId);
-        const stories = state.narrativeLine.stories || [];
+        const active = window.Store.getActiveNarrative();
+        const selectedId = active.postsState.selectedStoryId;
+        const story = active.structure.stories.find(s => s.id === selectedId);
+        const stories = active.structure.stories || [];
         const storyIdx = stories.findIndex(s => s.id === selectedId);
 
         if (!story) return;
 
-        const details = state.narrativesDetail[selectedId] || {};
+        const details = active.narrativesDetail[selectedId] || {};
         const getVal = (v) => v?.trim() || "informação em falta";
 
-        // 1. Contexto Global (P1/P2)
-        let prompt = `Contexto global — linha narrativa (${state.narrativeLine.config.totalTarget} semanas)\n`;
-        prompt += `Estamos a criar uma linha narrativa anual de ${state.narrativeLine.config.totalTarget} semanas, organizada em ${stories.length} histórias, dedicada ao tema: ${state.narrativeLine.title || "(sem nome)"}.\n`;
-        prompt += `Ao longo desta linha narrativa completa, queremos demonstrar ao leitor que: ${getVal(state.narrativeContext.sinopse)}\n`;
-        prompt += `No final do ano, o leitor deve: ${getVal(state.narrativeContext.aprendizagemPretendida)}\n\n`;
+        let prompt = `Contexto global — linha narrativa (${active.structure.config.totalTarget} semanas)\n`;
+        prompt += `Estamos a criar uma linha narrativa anual de ${active.structure.config.totalTarget} semanas, organizada em ${stories.length} histórias, dedicada ao tema: ${active.structure.title || "(sem nome)"}.\n`;
+        prompt += `Ao longo desta linha narrativa completa, queremos demonstrar ao leitor que: ${getVal(active.context.sinopse)}\n`;
+        prompt += `No final do ano, o leitor deve: ${getVal(active.context.aprendizagemPretendida)}\n\n`;
 
-        // 2. Contexto Intermédio (P3/P4)
         prompt += `Contexto intermédio — história (${story.weeks} semanas)\n`;
         prompt += `Estamos na História ${storyIdx + 1} de ${stories.length}, dedicada ao tema: ${story.name || "(sem nome)"}.\n`;
         prompt += `Ao longo desta história de ${story.weeks} semanas, queremos demonstrar: ${getVal(details.demonstracao)}\n`;
@@ -346,7 +344,7 @@ Não escrevas saudações, começa a analisar agora.`;
         prompt += `Com base nesta estrutura, ajuda-me a desenvolver os temas dos posts para esta história específica. Não quero textos finais ainda. Quero garantir que a progressão dos ${story.weeks} posts cumpre o objetivo da história e contribui para a linha narrativa anual.\n\n`;
 
         prompt += `Posts atuais:\n`;
-        const posts = state.postsByStory[selectedId] || [];
+        const posts = active.postsByStory[selectedId] || [];
         posts.forEach(p => {
             prompt += `- Post ${p.postIndex}: ${getVal(p.title)} (Sinopse: ${getVal(p.synopsis)})\n`;
         });
@@ -365,23 +363,23 @@ Não escrevas saudações, começa a analisar agora.`;
 
     generateAndCopyPostPrompt(postIndex) {
         const state = window.Store.getState();
-        const selectedId = state.postsState.selectedStoryId;
-        const story = state.narrativeLine.stories.find(s => s.id === selectedId);
-        const stories = state.narrativeLine.stories || [];
+        const active = window.Store.getActiveNarrative();
+        const selectedId = active.postsState.selectedStoryId;
+        const story = active.structure.stories.find(s => s.id === selectedId);
+        const stories = active.structure.stories || [];
         const storyIdx = stories.findIndex(s => s.id === selectedId);
-        const posts = state.postsByStory[selectedId] || [];
+        const posts = active.postsByStory[selectedId] || [];
         const post = posts[postIndex];
 
         if (!story || !post) return;
 
-        const details = state.narrativesDetail[selectedId] || {};
+        const details = active.narrativesDetail[selectedId] || {};
         const getVal = (v) => v?.trim() || "informação em falta";
 
-        // Build Structured Prompt
-        let prompt = `Contexto global — linha narrativa (${state.narrativeLine.config.totalTarget} semanas)\n`;
-        prompt += `Estamos a criar uma linha narrativa anual de ${state.narrativeLine.config.totalTarget} semanas, organizada em ${stories.length} histórias, dedicada ao tema: ${state.narrativeLine.title || "(sem nome)"}.\n`;
-        prompt += `Ao longo desta linha narrativa completa, queremos demonstrar ao leitor que: ${getVal(state.narrativeContext.sinopse)}\n`;
-        prompt += `No final do ano, o leitor deve: ${getVal(state.narrativeContext.aprendizagemPretendida)}\n\n`;
+        let prompt = `Contexto global — linha narrativa (${active.structure.config.totalTarget} semanas)\n`;
+        prompt += `Estamos a criar uma linha narrativa anual de ${active.structure.config.totalTarget} semanas, organizada em ${stories.length} histórias, dedicada ao tema: ${active.structure.title || "(sem nome)"}.\n`;
+        prompt += `Ao longo desta linha narrativa completa, queremos demonstrar ao leitor que: ${getVal(active.context.sinopse)}\n`;
+        prompt += `No final do ano, o leitor deve: ${getVal(active.context.aprendizagemPretendida)}\n\n`;
 
         prompt += `Contexto intermédio — história (${story.weeks} semanas)\n`;
         prompt += `Estamos na História ${storyIdx + 1} de ${stories.length}, dedicada ao tema: ${story.name || "(sem nome)"}.\n`;

@@ -5,9 +5,12 @@ window.Page3 = {
     },
 
     render() {
-        const state = window.Store.getState();
-        const mode = state.promptMode || 'full';
-        const summaryText = state.narrativeContext.summaryInput || "";
+        const globalState = window.Store.getState();
+        const active = window.Store.getActiveNarrative();
+        if (!active) return;
+
+        const mode = active.promptMode || 'full';
+        const summaryText = active.context.summaryInput || "";
 
         this.container.innerHTML = `
             <div id="page-3" class="planner-page">
@@ -50,15 +53,15 @@ window.Page3 = {
             </div>
         `;
 
-        this.renderNarratives(state);
-        this.bindEvents();
+        this.renderNarratives(active);
+        this.bindEvents(active, globalState);
     },
 
-    renderNarratives(state) {
+    renderNarratives(active) {
         const container = this.container.querySelector('#narratives-container');
-        const details = state.narrativesDetail || {};
+        const details = active.narrativesDetail || {};
 
-        state.narrativeLine.stories.forEach((story, index) => {
+        active.structure.stories.forEach((story, index) => {
             const detail = details[story.id] || { demonstracao: "", transformacao: "", contribuicaoGlobal: "", comentarios: "" };
 
             const card = document.createElement('div');
@@ -99,11 +102,10 @@ window.Page3 = {
         });
     },
 
-    bindEvents() {
+    bindEvents(active, globalState) {
         // Toggle Prompt Mode
         this.container.querySelector('#btn-toggle-mode').addEventListener('click', () => {
-            const current = window.Store.getState().promptMode;
-            const newState = current === 'summary' ? 'full' : 'summary';
+            const newState = active.promptMode === 'summary' ? 'full' : 'summary';
             window.Store.setState({ promptMode: newState });
             this.render();
         });
@@ -114,31 +116,30 @@ window.Page3 = {
             summaryInput.addEventListener('input', (e) => {
                 window.Store.setState({
                     narrativeContext: {
-                        ...window.Store.getState().narrativeContext,
+                        ...active.context,
                         summaryInput: e.target.value
                     }
                 });
             });
         }
 
-        // Textareas inputs (Filtered by data-id to avoid conflict with summary input)
+        // Textareas inputs
         this.container.querySelectorAll('textarea[data-id]').forEach(area => {
             area.addEventListener('input', (e) => {
                 const id = e.target.dataset.id;
                 const field = e.target.dataset.field;
-                const state = window.Store.getState();
-                const currentDetail = state.narrativesDetail[id] || {};
+                const currentDetail = active.narrativesDetail[id] || {};
 
                 window.Store.setState({
                     narrativesDetail: {
-                        ...state.narrativesDetail,
+                        ...active.narrativesDetail,
                         [id]: { ...currentDetail, [field]: e.target.value }
                     }
                 });
             });
         });
 
-        // Copy Base Prompt Button (Modo Resumido)
+        // Copy Base Prompt Button
         const btnCopyBase = this.container.querySelector('#btn-copy-base-prompt');
         if (btnCopyBase) {
             btnCopyBase.addEventListener('click', () => {
@@ -168,16 +169,17 @@ window.Page3 = {
     },
 
     copyPrompt() {
-        const state = window.Store.getState();
-        const mode = state.promptMode;
+        const globalState = window.Store.getState();
+        const active = window.Store.getActiveNarrative();
+        const mode = active.promptMode;
 
         let baseText = "";
 
         if (mode === 'full') {
-            baseText = window.PromptBuilder.build(state, true);
+            baseText = window.PromptBuilder.build(globalState, true);
             baseText += "\n\n---\n\n";
         } else {
-            const summary = state.narrativeContext.summaryInput?.trim();
+            const summary = active.context.summaryInput?.trim();
             if (summary) {
                 baseText = `${summary}\n\n---\n\nContinuação do planeamento narrativo:\n\n`;
             } else {
@@ -185,12 +187,11 @@ window.Page3 = {
             }
         }
 
-        // 2. Add Page 3 Content
         let p3Text = "Definição das narrativas que compõem a história do ano:\n\n";
-        const details = state.narrativesDetail || {};
+        const details = active.narrativesDetail || {};
         const getVal = (val) => val?.trim() || "informação em falta";
 
-        state.narrativeLine.stories.forEach((story, idx) => {
+        active.structure.stories.forEach((story, idx) => {
             const d = details[story.id] || {};
             p3Text += `Narrativa ${idx + 1} — ${story.name || "(sem nome)"}, ${story.weeks} semanas
 O que pretende demonstrar:
@@ -207,8 +208,6 @@ ${getVal(d.comentarios)}
 
 `;
         });
-
-
 
         let finalPrompt = baseText + p3Text;
 

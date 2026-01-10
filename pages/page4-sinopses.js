@@ -5,24 +5,25 @@ window.Page4 = {
     },
 
     render() {
-        const state = window.Store.getState();
-        const execState = state.executionState || { mode: 'global', selectedStoryId: null };
-        const mode = state.promptMode || 'full';
+        const globalState = window.Store.getState();
+        const active = window.Store.getActiveNarrative();
+        if (!active) return;
 
-        // Select Options for Stories
-        const stories = state.narrativeLine.stories || [];
+        const execState = active.postsState || { mode: 'global', selectedStoryId: null };
+        const mode = active.promptMode || 'full';
+
+        const stories = active.structure.stories || [];
         const storyOptions = stories.map((s, idx) =>
             `<option value="${s.id}" ${execState.selectedStoryId === s.id ? 'selected' : ''}>História ${idx + 1} — ${s.name || "(sem nome)"}</option>`
         ).join('');
 
         this.container.innerHTML = `
             <div id="page-4" class="planner-page">
-                <!-- Navigation / Focus Selector -->
                 <div class="execution-nav" style="margin-bottom: 2rem; display: flex; gap: 1rem; align-items: center; background: var(--card-bg); padding: 1rem; border-radius: 12px; border: 1px solid var(--glass-border);">
                     <div style="display: flex; gap: 0.5rem; align-items: center;">
                         <span style="color: var(--text-dim); font-size: 0.9rem; font-weight: 600;">Foco atual:</span>
                         <div class="focus-switch" style="display: flex; background: rgba(0,0,0,0.3); border-radius: 8px; padding: 4px;">
-                            <button class="focus-btn ${execState.mode === 'global' ? 'active' : ''}" data-mode="global" style="padding: 0.4rem 1rem; border: none; background: ${execState.mode === 'global' ? 'var(--accent-primary)' : 'transparent'}; color: ${execState.mode === 'global' ? 'white' : 'var(--text-dim)'}; border-radius: 6px; cursor: pointer; transition: all 0.2s;">
+                            <button class="focus-btn ${execState.mode !== 'story' ? 'active' : ''}" data-mode="global" style="padding: 0.4rem 1rem; border: none; background: ${execState.mode !== 'story' ? 'var(--accent-primary)' : 'transparent'}; color: ${execState.mode !== 'story' ? 'white' : 'var(--text-dim)'}; border-radius: 6px; cursor: pointer; transition: all 0.2s;">
                                 Linha Narrativa
                             </button>
                             <button class="focus-btn ${execState.mode === 'story' ? 'active' : ''}" data-mode="story" style="padding: 0.4rem 1rem; border: none; background: ${execState.mode === 'story' ? 'var(--accent-primary)' : 'transparent'}; color: ${execState.mode === 'story' ? 'white' : 'var(--text-dim)'}; border-radius: 6px; cursor: pointer; transition: all 0.2s;">
@@ -41,12 +42,10 @@ window.Page4 = {
                     ` : ''}
                 </div>
 
-                <!-- Content Area -->
                 <div class="config-content" style="animation: slideIn 0.3s ease;">
-                    ${execState.mode === 'global' ? this.renderGlobalFocus(state) : this.renderStoryFocus(state, execState.selectedStoryId)}
+                    ${execState.mode !== 'story' ? this.renderGlobalFocus(active) : this.renderStoryFocus(active, execState.selectedStoryId)}
                 </div>
 
-                <!-- Prompt Action -->
                 <div class="prompt-actions" style="margin-top: 3rem; border-top: 1px dashed var(--glass-border); padding-top: 2rem;">
                      <button id="btn-copy-execution-prompt" class="btn-prompt">
                         <svg viewBox="0 0 24 24" width="24" height="24">
@@ -58,19 +57,19 @@ window.Page4 = {
             </div>
         `;
 
-        this.bindEvents();
+        this.bindEvents(active);
     },
 
-    renderGlobalFocus(state) {
-        const ctx = state.narrativeContext;
-        const line = state.narrativeLine;
+    renderGlobalFocus(active) {
+        const ctx = active.context;
+        const struct = active.structure;
 
         return `
             <h3 style="color: var(--accent-primary); font-family: var(--font-heading); margin-bottom: 1.5rem;">Foco: Visão Global da Linha Narrativa</h3>
             <div class="context-form">
                 <div class="form-group" style="grid-column: span 2;">
                     <label>Nome da Linha Narrativa</label>
-                    <input type="text" id="exec-title" value="${line.title}" style="background: var(--card-bg); border: 1px solid var(--glass-border); border-radius: 8px; padding: 0.8rem; color: var(--text-main); outline: none;">
+                    <input type="text" id="exec-title" value="${struct.title}" style="background: var(--card-bg); border: 1px solid var(--glass-border); border-radius: 8px; padding: 0.8rem; color: var(--text-main); outline: none;">
                 </div>
                  <div class="form-group" style="grid-column: span 2;">
                     <label>Sinopse Global</label>
@@ -104,13 +103,13 @@ window.Page4 = {
         `;
     },
 
-    renderStoryFocus(state, storyId) {
+    renderStoryFocus(active, storyId) {
         if (!storyId) return `<div style="text-align:center; padding: 2rem; color: var(--text-dim);">Selecione uma história para editar.</div>`;
 
-        const story = state.narrativeLine.stories.find(s => s.id === storyId);
+        const story = active.structure.stories.find(s => s.id === storyId);
         if (!story) return `<div style="color: var(--accent-error);">História não encontrada.</div>`;
 
-        const details = state.narrativesDetail[storyId] || { demonstracao: "", transformacao: "", contribuicaoGlobal: "", comentarios: "", sinopse: "" };
+        const details = active.narrativesDetail[storyId] || { demonstracao: "", transformacao: "", contribuicaoGlobal: "", comentarios: "", sinopse: "" };
 
         return `
             <div style="background: rgba(99, 102, 241, 0.05); padding: 1.5rem; border-radius: 12px; border: 1px solid rgba(99, 102, 241, 0.2); margin-bottom: 2rem;">
@@ -145,15 +144,15 @@ window.Page4 = {
         `;
     },
 
-    bindEvents() {
-        const state = window.Store.getState();
+    bindEvents(active) {
+        const execState = active.postsState || { mode: 'global', selectedStoryId: null };
 
         // Focus Switches
         this.container.querySelectorAll('.focus-btn').forEach(btn => {
             btn.addEventListener('click', (e) => {
                 const newMode = e.currentTarget.dataset.mode;
                 window.Store.setState({
-                    executionState: { ...state.executionState, mode: newMode }
+                    postsState: { ...execState, mode: newMode }
                 });
                 this.render();
             });
@@ -164,26 +163,26 @@ window.Page4 = {
         if (storySelect) {
             storySelect.addEventListener('change', (e) => {
                 window.Store.setState({
-                    executionState: { ...state.executionState, selectedStoryId: e.target.value }
+                    postsState: { ...execState, selectedStoryId: e.target.value }
                 });
                 this.render();
             });
         }
 
         // Global Fields Binding
-        if (state.executionState.mode === 'global') {
+        if (execState.mode !== 'story') {
             const bindGlobal = (id, obj, prop) => {
                 const el = this.container.querySelector(`#${id}`);
                 if (el) el.addEventListener('input', (e) => {
                     if (obj === 'narrativeLine') {
-                        window.Store.setState({ narrativeLine: { ...state.narrativeLine, [prop]: e.target.value } });
+                        window.Store.setState({ narrativeLine: { [prop]: e.target.value } });
                     } else {
-                        window.Store.setState({ narrativeContext: { ...state.narrativeContext, [prop]: e.target.value } });
+                        window.Store.setState({ narrativeContext: { ...active.context, [prop]: e.target.value } });
                     }
                 });
             };
             bindGlobal('exec-title', 'narrativeLine', 'title');
-            bindGlobal('exec-sinopse', 'narrativeContext', 'sinopse'); // Bind Sinopse
+            bindGlobal('exec-sinopse', 'narrativeContext', 'sinopse');
             bindGlobal('exec-publicoAlvo', 'narrativeContext', 'publicoAlvo');
             bindGlobal('exec-persona', 'narrativeContext', 'persona');
             bindGlobal('exec-produto', 'narrativeContext', 'produto');
@@ -193,30 +192,26 @@ window.Page4 = {
         }
 
         // Story Fields Binding
-        if (state.executionState.mode === 'story') {
-            const storyId = state.executionState.selectedStoryId;
+        if (execState.mode === 'story') {
+            const storyId = execState.selectedStoryId;
             if (storyId) {
-                // Name update
                 this.container.querySelectorAll('.story-name-edit').forEach(input => {
                     input.addEventListener('input', (e) => {
                         const newName = e.target.value;
-                        const updatedStories = state.narrativeLine.stories.map(s =>
+                        const updatedStories = active.structure.stories.map(s =>
                             s.id === storyId ? { ...s, name: newName } : s
                         );
-                        window.Store.setState({
-                            narrativeLine: { ...state.narrativeLine, stories: updatedStories }
-                        });
+                        window.Store.setState({ narrativeLine: { stories: updatedStories } });
                     });
                 });
 
-                // Details update
                 this.container.querySelectorAll('.story-detail-input').forEach(input => {
                     input.addEventListener('input', (e) => {
                         const field = e.target.dataset.field;
-                        const currentDetails = state.narrativesDetail[storyId] || {};
+                        const currentDetails = active.narrativesDetail[storyId] || {};
                         window.Store.setState({
                             narrativesDetail: {
-                                ...state.narrativesDetail,
+                                ...active.narrativesDetail,
                                 [storyId]: { ...currentDetails, [field]: e.target.value }
                             }
                         });
@@ -225,7 +220,6 @@ window.Page4 = {
             }
         }
 
-        // Copy Prompt
         const btnCopy = this.container.querySelector('#btn-copy-execution-prompt');
         if (btnCopy) {
             btnCopy.addEventListener('click', () => this.generateAndCopyPrompt());
@@ -233,30 +227,27 @@ window.Page4 = {
     },
 
     generateAndCopyPrompt() {
-        const state = window.Store.getState();
-        const mode = state.promptMode || 'full';
-        const execState = state.executionState;
+        const globalState = window.Store.getState();
+        const active = window.Store.getActiveNarrative();
+        const mode = active.promptMode || 'full';
+        const execState = active.postsState || { mode: 'global', selectedStoryId: null };
 
-        // 1. Base Prompt (Unified Logic with Page 3)
         let baseText = "";
         if (mode === 'full') {
-            baseText = window.PromptBuilder.build(state, true); // Ensure this returns clean text
+            baseText = window.PromptBuilder.build(globalState, true);
         } else {
-            const summary = state.narrativeContext.summaryInput?.trim();
+            const summary = active.context.summaryInput?.trim();
             baseText = summary
                 ? `${summary}\n\n---\n\nContinuação do planeamento narrativo:\n\n`
                 : "Continuação do planeamento narrativo:\n\n";
         }
 
-        // 2. Append accumulated context up to Page 3 (Narratives definitions)
         let contextSoFar = baseText;
-
-        // Append Stories Summary (Page 3 Data)
         let p3Text = "\nDefinição das narrativas (Estado Atual):\n";
-        const details = state.narrativesDetail || {};
+        const details = active.narrativesDetail || {};
         const getVal = (val) => val?.trim() || "informação em falta";
 
-        state.narrativeLine.stories.forEach((story, idx) => {
+        active.structure.stories.forEach((story, idx) => {
             const d = details[story.id] || {};
             p3Text += `\nNarrativa ${idx + 1}: ${story.name || "(sem nome)"} (${story.weeks} semanas)
 Sinopse: ${getVal(d.sinopse)}
@@ -268,10 +259,9 @@ Comentários: ${getVal(d.comentarios)}\n`;
 
         contextSoFar += p3Text + "\n---\n\n";
 
-        // 3. Append Specific Focus Block
         let finalPrompt = contextSoFar;
 
-        if (execState.mode === 'global') {
+        if (execState.mode !== 'story') {
             finalPrompt += `Foco atual: Linha Narrativa
 
 Pretendo agora trabalhar a linha narrativa como um todo.
@@ -283,18 +273,18 @@ Com base em tudo o que foi definido até agora, ajuda-me a:
 - PREENCHER QUAISQUER CAMPOS com 'informação em falta', sugerindo conteúdo coerente.
 
 Informação atual da linha narrativa:
-Nome: ${getVal(state.narrativeLine.title)}
-Sinopse Global: ${getVal(state.narrativeContext.sinopse)}
-Público-alvo: ${getVal(state.narrativeContext.publicoAlvo)}
-Persona: ${getVal(state.narrativeContext.persona)}
-Produto: ${getVal(state.narrativeContext.produto)}
-Voz: ${getVal(state.narrativeContext.personagem)}
-Aprendizagem: ${getVal(state.narrativeContext.aprendizagemPretendida)}
-Comentários: ${getVal(state.narrativeContext.comentarios)}`;
+Nome: ${getVal(active.structure.title)}
+Sinopse Global: ${getVal(active.context.sinopse)}
+Público-alvo: ${getVal(active.context.publicoAlvo)}
+Persona: ${getVal(active.context.persona)}
+Produto: ${getVal(active.context.produto)}
+Voz: ${getVal(active.context.personagem)}
+Aprendizagem: ${getVal(active.context.aprendizagemPretendida)}
+Comentários: ${getVal(active.context.comentarios)}`;
 
         } else if (execState.mode === 'story') {
             const sId = execState.selectedStoryId;
-            const story = state.narrativeLine.stories.find(s => s.id === sId);
+            const story = active.structure.stories.find(s => s.id === sId);
             const d = details[sId] || {};
 
             if (story) {

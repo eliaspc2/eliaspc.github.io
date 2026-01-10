@@ -11,7 +11,6 @@ window.Router = {
         const state = Store.getState();
         this.goToPage(state.currentPage || 'page1');
 
-        // Listen to navigation buttons
         document.querySelectorAll('[data-link]').forEach(btn => {
             btn.addEventListener('click', (e) => {
                 const pageId = e.currentTarget.getAttribute('data-link');
@@ -23,23 +22,8 @@ window.Router = {
     goToPage(pageId) {
         if (!routes[pageId]) return;
 
-        const state = Store.getState();
-        const completeness = Calculations.checkCompleteness(state);
-
-        // Navigation Rules:
-        // Page 2 requires Page 1 complete.
-        // Page 3 requires Page 2 complete.
-
-        if (pageId === 'page3') {
-            // Checks for feedback only, no blocking
-            if (!completeness.page1) {
-                console.log("Navigation Info: Page 1 incomplete.");
-            }
-            if (!completeness.page2) {
-                console.log("Navigation Info: Page 2 incomplete.");
-            }
-        }
-        console.log(`Navigating to ${pageId}. Completeness:`, completeness);
+        const globalState = Store.getState();
+        const completeness = Calculations.checkCompleteness(globalState);
 
         // Allow navigation
         Store.setState({ currentPage: pageId });
@@ -49,16 +33,18 @@ window.Router = {
     },
 
     renderCurrentPage() {
-        const state = Store.getState();
+        const globalState = Store.getState();
         const appView = document.getElementById('app-view');
+        if (!appView) return;
+
         appView.innerHTML = '';
 
         try {
-            const page = routes[state.currentPage];
+            const page = routes[globalState.currentPage];
             if (page && page.init) {
                 page.init(appView);
             } else {
-                appView.innerHTML = `<div style="text-align:center; padding: 2rem; color: #ef4444;">Página não encontrada: ${state.currentPage}</div>`;
+                appView.innerHTML = `<div style="text-align:center; padding: 2rem; color: #ef4444;">Página não encontrada: ${globalState.currentPage}</div>`;
             }
         } catch (err) {
             console.error("Erro ao renderizar página:", err);
@@ -76,16 +62,8 @@ window.Router = {
     },
 
     updateNavUI(pageId) {
-        const state = Store.getState();
-        const completeness = Calculations.checkCompleteness(state);
-
-        const access = {
-            page1: true,
-            page2: completeness.page1,
-            page3: completeness.page1 && completeness.page2,
-            page4: completeness.page1 && completeness.page2 && completeness.page3,
-            page5: completeness.page1 && completeness.page2 && completeness.page3 && completeness.page4
-        };
+        const globalState = Store.getState();
+        const completeness = Calculations.checkCompleteness(globalState);
 
         document.querySelectorAll('.nav-item').forEach(item => {
             const link = item.getAttribute('data-link');
@@ -107,7 +85,7 @@ window.Router = {
             } else if (isCompleted) {
                 item.classList.add('completed');
             } else if (isLocked) {
-                item.classList.add('locked'); // Now just a visual style, assumes CSS allows pointer
+                item.classList.add('locked');
             }
         });
     }
