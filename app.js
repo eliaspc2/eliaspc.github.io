@@ -5,6 +5,11 @@ if ("serviceWorker" in navigator) {
             .then(reg => console.log("[Service Worker] Registered", reg))
             .catch(err => console.log("[Service Worker] Registration failed", err));
     });
+
+    // 5) Forçar refresh automático quando há nova versão
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+        window.location.reload();
+    });
 }
 
 // App Initialization

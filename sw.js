@@ -1,4 +1,4 @@
-const CACHE_NAME = "snowflake-v2";
+const CACHE_NAME = "snowflake-v3";
 const ASSETS = [
     "./",
     "./index.html",
@@ -18,37 +18,50 @@ const ASSETS = [
     "./icons/icon-512.png"
 ];
 
-// Install Service Worker and cache all assets
+// 1) Forçar ativação imediata do novo Service Worker
 self.addEventListener("install", event => {
+    self.skipWaiting();
     event.waitUntil(
         caches.open(CACHE_NAME).then(cache => {
-            console.log("[Service Worker] Caching all assets");
             return cache.addAll(ASSETS);
         })
     );
 });
 
-// Activate and clean up old caches
+// 2) + 3) Tomar controlo imediato e Versionar o cache
 self.addEventListener("activate", event => {
     event.waitUntil(
-        caches.keys().then(cacheNames => {
-            return Promise.all(
-                cacheNames.map(cache => {
-                    if (cache !== CACHE_NAME) {
-                        console.log("[Service Worker] Clearing old cache");
-                        return caches.delete(cache);
-                    }
-                })
-            );
-        })
+        Promise.all([
+            self.clients.claim(),
+            caches.keys().then(keys =>
+                Promise.all(
+                    keys
+                        .filter(key => key !== CACHE_NAME)
+                        .map(key => caches.delete(key))
+                )
+            )
+        ])
     );
 });
 
-// Fetch events - Cache-first strategy
+// 4) Estratégia Network-first para garantir atualizações imediatas
 self.addEventListener("fetch", event => {
     event.respondWith(
-        caches.match(event.request).then(response => {
-            return response || fetch(event.request);
-        })
+        fetch(event.request)
+            .then(response => {
+                // Se recebermos uma resposta válida, clonamos e guardamos no cache
+                if (!response || response.status !== 200 || response.type !== 'basic') {
+                    return response;
+                }
+                const responseClone = response.clone();
+                caches.open(CACHE_NAME).then(cache => {
+                    cache.put(event.request, responseClone);
+                });
+                return response;
+            })
+            .catch(() => {
+                // Em caso de falha de rede (offline), tenta o cache
+                return caches.match(event.request);
+            })
     );
 });
